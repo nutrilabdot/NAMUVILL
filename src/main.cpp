@@ -24,6 +24,9 @@ constexpr UINT_PTR T_FRAME = 1, T_MOUSE = 2, T_SAVE = 3, T_UPDATE = 4, T_CLEAN =
 constexpr UINT UPDATE_PERIOD = 6 * 60 * 60 * 1000;
 enum Cmd : UINT { C_TOGGLE = 100, C_TOP, C_DESKTOP, C_AUTORUN, C_AUTOUPD, C_CHECK, C_MONITOR, C_QUIT, C_INFO, C_CENTER, C_SCALE = 200, C_WORK = 300 };
 
+// 화면에 보이는 이름. 파일명, 저장 폴더, 레지스트리의 Namuville 은 기존 설치본이 이어지도록 바꾸지 않는다.
+const wchar_t* const APP_NAME = L"딴짓하우스";
+
 struct Settings {
     int scale = 0;            // 0 = DPI에 맞춰 자동
     bool desktopOnly = false; // true면 바탕화면이 보일 때만 표시
@@ -245,14 +248,14 @@ void trayAdd() {
     n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     n.uCallbackMessage = WM_TRAY;
     n.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1));
-    lstrcpynW(n.szTip, L"나무마을", 128);
+    lstrcpynW(n.szTip, APP_NAME, 128);
     Shell_NotifyIconW(NIM_ADD, &n);
 }
 void balloon(const std::wstring& text) {
     auto n = trayData();
     n.uFlags = NIF_INFO;
     n.dwInfoFlags = NIIF_INFO;
-    lstrcpynW(n.szInfoTitle, L"나무마을", 64);
+    lstrcpynW(n.szInfoTitle, APP_NAME, 64);
     lstrcpynW(n.szInfo, text.c_str(), 256);
     Shell_NotifyIconW(NIM_MODIFY, &n);
 }
@@ -412,7 +415,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
     wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
     RegisterClassExW(&wc);
     hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
-                           wc.lpszClassName, L"나무마을", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, hi, nullptr);
+                           wc.lpszClassName, APP_NAME, WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, hi, nullptr);
     if (!hwnd) return 1;
     msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     lastTick = GetTickCount64();
