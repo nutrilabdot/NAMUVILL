@@ -4,8 +4,9 @@ Windows 작업표시줄 바로 위에 놓이는 픽셀 단면 집입니다. 사�
 고양이가 지붕과 가구 위를 오가고, 화분이 실제 날짜에 맞춰 자랍니다.
 C++17 / Win32만 사용하며 exe 하나로 실행됩니다.
 
-예전 이름은 나무마을(Namuville)입니다. 기존 설치본의 자동 업데이트와 저장 파일이 이어지도록 exe 파일명,
-저장 폴더, 저장소 이름은 그대로 둡니다.
+예전 이름은 나무마을(Namuville)입니다. 기존 설치본의 자동 업데이트와 저장 파일이 이어지도록 exe 파일명과
+저장 폴더 이름은 그대로 둡니다. 0.2.0까지의 앱은 옛 저장소 주소(`nutrilabdot/NAMUVILL`)로 업데이트를 확인하고, GitHub가
+이 저장소로 연결해 줍니다. 그 이름으로 저장소를 새로 만들면 연결이 끊기니 만들지 마세요.
 
 ![평일 오전, 자리 비움, 밤](docs/preview.png)
 
@@ -59,13 +60,18 @@ GitHub 2단계 인증을 켜고, 널리 배포할 때는 코드 서명을 추가
 
 ## 빌드
 
-Linux / WSL:
+배포용 exe는 GitHub Actions의 Windows에서 Visual Studio 2022(MSVC)로 빌드합니다. 같은 방법으로 직접 빌드하려면:
+
+    cmake -B build -A x64
+    cmake --build build --config Release
+
+Linux / WSL에서도 개발용으로 빌드할 수 있습니다:
 
     sudo apt install g++-mingw-w64-x86-64 cmake
     cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
     cmake --build build
 
-Visual Studio 2022용 설정도 CMake에 있지만 아직 확인하지 않았습니다: `cmake -B build -A x64`
+MinGW로 정적 링크한 0.2.0 exe는 일부 백신의 머신러닝 검사에 잘못 걸렸습니다. 그래서 배포에는 쓰지 않습니다.
 
 ## 고칠 곳
 
