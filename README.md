@@ -75,6 +75,7 @@ Visual Studio 2022용 설정도 CMake에 있지만 아직 확인하지 않았습
 | `src/main.cpp` | 창, 트레이 메뉴, 저장 |
 | `src/updater.cpp` | 업데이트 확인과 exe 교체 |
 | `tools/preview.cpp` | 창 없이 장면을 이미지로 저장 |
+| `tools/make_icon.py` | 앱 아이콘 `res/app.ico`를 만드는 도구 (Python, Pillow) |
 
 새 방은 `Kind`에 추가하고 `widthOf`, `furnish`(자리), `drawRoom`(그림), `PLAN`에 넣으면 됩니다.
 
