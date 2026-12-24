@@ -22,7 +22,7 @@ namespace {
 constexpr UINT WM_TRAY = WM_APP + 1, WM_UPDATE = WM_APP + 2;
 constexpr UINT_PTR T_FRAME = 1, T_MOUSE = 2, T_SAVE = 3, T_UPDATE = 4, T_CLEAN = 5;
 constexpr UINT UPDATE_PERIOD = 6 * 60 * 60 * 1000;
-enum Cmd : UINT { C_TOGGLE = 100, C_TOP, C_DESKTOP, C_AUTORUN, C_AUTOUPD, C_CHECK, C_MONITOR, C_QUIT, C_INFO, C_SCALE = 200 };
+enum Cmd : UINT { C_TOGGLE = 100, C_TOP, C_DESKTOP, C_AUTORUN, C_AUTOUPD, C_CHECK, C_MONITOR, C_QUIT, C_INFO, C_CENTER, C_SCALE = 200, C_WORK = 300 };
 
 struct Settings {
     int scale = 0;            // 0 = DPI에 맞춰 자동
@@ -30,6 +30,8 @@ struct Settings {
     bool autoUpdate = true;
     int monitor = 0;
     double points = 0;
+    double anchor = .5;       // 집 위치 (0 왼쪽 ~ 1 오른쪽)
+    int workStart = 9;        // 출근 시각 (6~11시), 퇴근은 9시간 뒤
 } cfg;
 
 HWND hwnd;
@@ -71,11 +73,14 @@ void load() {
     cfg.desktopOnly = rd("desktop_only", 0) != 0;
     cfg.autoUpdate = rd("auto_update", 1) != 0;
     cfg.monitor = std::max(0, int(rd("monitor", 0)));
+    cfg.workStart = std::clamp(int(rd("work_start", 9)), 6, 11);
+    cfg.anchor = rd("anchor", .5);
+    if (!(cfg.anchor >= 0 && cfg.anchor <= 1)) cfg.anchor = .5;
 }
 void save() {
     char buf[512];
-    int n = std::snprintf(buf, sizeof buf, "points=%.3f\nscale=%d\ndesktop_only=%d\nauto_update=%d\nmonitor=%d\n",
-                          scene->points(), cfg.scale, cfg.desktopOnly, cfg.autoUpdate, cfg.monitor);
+    int n = std::snprintf(buf, sizeof buf, "points=%.3f\nscale=%d\ndesktop_only=%d\nauto_update=%d\nmonitor=%d\nanchor=%.4f\nwork_start=%d\n",
+                          scene->points(), cfg.scale, cfg.desktopOnly, cfg.autoUpdate, cfg.monitor, scene->anchor(), cfg.workStart);
     std::wstring path = saveFile(), tmp = path + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return;
@@ -215,7 +220,13 @@ void tick() {
     lastTick = now;
     SYSTEMTIME st;
     GetLocalTime(&st);
-    scene->setClock({st.wMonth, st.wDay, st.wHour, st.wMinute});
+    FILETIME ft;
+    SystemTimeToFileTime(&st, &ft);
+    int day = int((ULONGLONG(ft.dwHighDateTime) << 32 | ft.dwLowDateTime) / 864000000000ULL);  // 1601년부터의 날짜 수
+    scene->setClock({st.wMonth, st.wHour, st.wMinute, st.wDayOfWeek, day});
+    // 마지막 입력 시각만 읽는다. 무엇을 눌렀는지는 알 수 없고 저장하지도 않는다.
+    LASTINPUTINFO li{sizeof li, 0};
+    if (GetLastInputInfo(&li)) scene->setIdle((GetTickCount() - li.dwTime) / 1000.f);
     for (; dt > 0; dt -= .25f) scene->update(std::min(dt, .25f));
     if (!menuOpen) applyVisibility();  // 메뉴가 열린 동안 창 순서를 바꾸면 메뉴를 가리거나 닫아 버린다
     if (shown) present();
@@ -250,12 +261,12 @@ std::wstring wide(const std::string& s) { return std::wstring(s.begin(), s.end()
 void menu() {
     if (menuOpen) return;
     menuOpen = true;
-    HMENU m = CreatePopupMenu(), sz = CreatePopupMenu();
+    HMENU m = CreatePopupMenu(), sz = CreatePopupMenu(), wk = CreatePopupMenu();
     auto add = [&](UINT id, const std::wstring& t, bool check = false, bool gray = false) {
         AppendMenuW(m, MF_STRING | (check ? MF_CHECKED : 0) | (gray ? MF_GRAYED : 0), id, t.c_str());
     };
     int left = std::max(0, int(scene->nextNeed() - scene->points() + .999));
-    add(C_INFO, L"마을 레벨 " + std::to_wstring(scene->level()) + L"  ·  다음까지 약 " + std::to_wstring(left) + L"분", false, true);
+    add(C_INFO, L"집 레벨 " + std::to_wstring(scene->level()) + L"  ·  다음까지 약 " + std::to_wstring(left) + L"분", false, true);
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     add(C_TOGGLE, userHidden ? L"보이기" : L"숨기기");
     add(C_TOP, L"항상 위에 표시", !cfg.desktopOnly);
@@ -263,6 +274,9 @@ void menu() {
     AppendMenuW(sz, MF_STRING | (cfg.scale == 0 ? MF_CHECKED : 0), C_SCALE, L"자동");
     for (int i = 1; i <= 4; i++) AppendMenuW(sz, MF_STRING | (cfg.scale == i ? MF_CHECKED : 0), C_SCALE + i, (std::to_wstring(i) + L"배").c_str());
     AppendMenuW(m, MF_POPUP, UINT_PTR(sz), L"크기");
+    for (int i = 6; i <= 11; i++) AppendMenuW(wk, MF_STRING | (cfg.workStart == i ? MF_CHECKED : 0), C_WORK + i, (std::to_wstring(i) + L"시 출근, " + std::to_wstring(i + 9) + L"시 퇴근").c_str());
+    AppendMenuW(m, MF_POPUP, UINT_PTR(wk), L"근무 시간");
+    add(C_CENTER, L"집을 가운데로");
     if (monitors().size() > 1) add(C_MONITOR, L"다음 모니터로 이동");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     add(C_AUTORUN, L"Windows 시작 시 실행", autorun());
@@ -319,9 +333,11 @@ void command(UINT id) {
         case C_AUTOUPD: cfg.autoUpdate = !cfg.autoUpdate; if (cfg.autoUpdate) startUpdate(false); break;
         case C_CHECK: startUpdate(true); return;
         case C_MONITOR: { int n = int(monitors().size()); cfg.monitor = n ? (cfg.monitor + 1) % n : 0; layout(); break; }
+        case C_CENTER: scene->setAnchor(.5); break;
         case C_QUIT: DestroyWindow(hwnd); return;
         default:
             if (id >= C_SCALE && id <= C_SCALE + 4) { cfg.scale = int(id - C_SCALE); layout(); }
+            else if (id >= C_WORK + 6 && id <= C_WORK + 11) { cfg.workStart = int(id - C_WORK); scene->setWorkStart(cfg.workStart); }
             else return;
     }
     save();
@@ -346,7 +362,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         case WM_LBUTTONDOWN: scene->press(lx(), ly()); if (scene->dragging()) SetCapture(h); return 0;
         case WM_MOUSEMOVE: if (scene->dragging()) { scene->drag(lx(), ly()); present(); } return 0;
         case WM_LBUTTONUP: if (scene->dragging()) ReleaseCapture(); return 0;
-        case WM_CAPTURECHANGED: scene->release(); return 0;
+        case WM_CAPTURECHANGED: scene->release(); save(); return 0;
         case WM_RBUTTONUP: menu(); return 0;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
         case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr, IDC_HAND)); return TRUE;
@@ -384,6 +400,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
     Scene sc(GetTickCount());
     scene = &sc;
     sc.setPoints(cfg.points);
+    sc.setAnchor(cfg.anchor);
+    sc.setWorkStart(cfg.workStart);
     memDc = CreateCompatibleDC(nullptr);
 
     WNDCLASSEXW wc{};
