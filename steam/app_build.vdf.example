@@ -1,0 +1,25 @@
+// SteamPipe 업로드 설정 예시.
+// Steamworks SDK의 tools\ContentBuilder\scripts\app_build.vdf 로 복사한 뒤 AppID 와 Depot ID 를 채운다.
+// 계정 이름과 비밀번호는 여기에 적지 않는다.
+// 형식: https://partner.steamgames.com/doc/sdk/uploading
+"AppBuild"
+{
+	"AppID" "" // Steamworks에서 받은 App ID
+	"Desc" "Namuville" // 빌드 목록에만 보이는 내부 설명
+	"Preview" "1" // 1이면 업로드 없이 검사만 한다. 실제로 올릴 때 0으로 바꾼다
+
+	"ContentRoot" "..\content\" // Steam용 Namuville.exe 를 넣는 폴더 (이 파일 기준)
+	"BuildOutput" "..\output\" // 로그와 캐시
+
+	"Depots"
+	{
+		"" // Depot ID
+		{
+			"FileMapping"
+			{
+				"LocalPath" "Namuville.exe"
+				"DepotPath" "."
+			}
+		}
+	}
+}
