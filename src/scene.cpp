@@ -89,13 +89,27 @@ int Scene::treeHeight() const { return 20 + int(std::min(44.0, 1.6 * std::sqrt(p
 void Scene::setWidth(int w) {
     w = std::max(w, 120);
     if (w == width_) return;
-    float r = float(w) / width_;
     width_ = w;
-    cx_ = w / 2;
-    for (auto& v : villagers_) v.x *= r;
-    giftX_ *= r;
     parts_.clear();
     relayout();
+}
+void Scene::setAnchor(double a) {
+    anchor_ = a >= 0 && a <= 1 ? a : a > 1 ? 1 : a < 0 ? 0 : .5;
+    place();
+}
+// 나무 위치를 정하고 마을 전체를 그만큼 옮긴다. 마을이 화면 밖으로 나가지 않게 제한한다.
+void Scene::place() {
+    int lo = std::max(60, extL_) + 10, hi = width_ - std::max(60, extR_) - 10;
+    if (lo > hi) lo = hi = (lo + hi) / 2;  // 화면을 다 채운 마을은 움직일 자리가 없다
+    int ncx = std::clamp(int(std::lround(anchor_ * width_)), lo, hi), d = ncx - cx_;
+    cx_ = ncx;
+    for (auto& b : buildings_) b.x = cx_ + b.rel;
+    if (d) {
+        for (auto& v : villagers_) v.x = std::clamp(v.x + d, 6.f, width_ - 6.f);
+        for (auto& p : parts_) if (p.kind) p.x += d;
+        giftX_ += d;
+    }
+    dirty_ = true;
 }
 void Scene::setClock(const Clock& c) {
     float h = c.hour + c.minute / 60.f;
@@ -117,16 +131,16 @@ void Scene::setPoints(double p) {
 void Scene::relayout() {
     size_t before = buildings_.size();
     buildings_.clear();
-    int left = cx_ - 30, right = cx_ + 30;
+    extL_ = extR_ = 30;
     for (int i = 0; i < level_; i++) {
         unsigned s = hash(i + 7);
         Kind k = i < PLAN_N ? PLAN[i] : (s % 3 == 0 ? Kind::House : s % 3 == 1 ? Kind::Pine : Kind::Fence);
         int w = widthOf(k, s), gap = 3 + int(s >> 8) % 5;
-        bool goRight = right - cx_ <= cx_ - left;
-        if (goRight ? right + w > width_ - 4 : left - w < 4) break;  // 화면 끝까지 찼음
-        if (goRight) { buildings_.push_back({k, right, w, s}); right += w + gap; }
-        else { left -= w; buildings_.push_back({k, left, w, s}); left -= gap; }
+        if (extL_ + extR_ + w > width_ - 8) break;  // 화면 끝까지 찼음
+        if (extR_ <= extL_) { buildings_.push_back({k, 0, w, s, extR_}); extR_ += w + gap; }
+        else { extL_ += w; buildings_.push_back({k, 0, w, s, -extL_}); extL_ += gap; }
     }
+    place();
     if (before && buildings_.size() > before) {
         const auto& b = buildings_.back();
         for (int i = 0; i < 24; i++)
@@ -136,7 +150,7 @@ void Scene::relayout() {
     while (villagers_.size() < want) {
         Villager v;
         v.seed = hash(unsigned(villagers_.size()) + 91);
-        v.x = std::clamp(rnd(float(left), float(right)), 8.f, width_ - 8.f);
+        v.x = std::clamp(rnd(float(cx_ - extL_), float(cx_ + extR_)), 8.f, width_ - 8.f);
         v.timer = rnd(0, 3);
         villagers_.push_back(v);
     }
@@ -239,6 +253,8 @@ void Scene::press(int x, int y) {
             break;
         case Hit::Tree: {
             shake_ = .6f;
+            moving_ = true;  // 누른 채 끌면 마을이 따라온다
+            grab_ = x - cx_;
             Season s = season();
             Color c = s == Season::Winter ? 0xffffff : s == Season::Spring ? 0xffb7d0 : s == Season::Summer ? 0x8fd06a : 0xe08a3c;
             int th = treeHeight();
@@ -252,12 +268,14 @@ void Scene::press(int x, int y) {
     }
 }
 void Scene::drag(int x, int y) {
+    if (moving_) { setAnchor(double(x - grab_) / width_); return; }
     if (held_ < 0) return;
     auto& v = villagers_[held_];
     v.x = std::clamp(float(x), 6.f, width_ - 6.f);
     v.y = std::clamp(float(GROUND + 3 - y - 6), 0.f, float(H - 22));
 }
 void Scene::release() {
+    moving_ = false;
     if (held_ < 0) return;
     auto& v = villagers_[held_];
     v.held = false;

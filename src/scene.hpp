@@ -26,7 +26,7 @@ enum class Season { Spring, Summer, Autumn, Winter };
 enum class Kind { House, Lantern, Pine, Well, Bakery, Snowman, Bench, Market, Windmill, Campfire, Tower, Fence };
 enum class Hit { None, Tree, Villager, Gift };
 
-struct Building { Kind kind; int x, w; unsigned seed; };
+struct Building { Kind kind; int x, w; unsigned seed; int rel; };  // rel: 나무 기준 위치
 
 struct Villager {
     float x = 0, y = 0, vy = 0;  // y: 지면 위 높이
@@ -60,7 +60,11 @@ public:
     void press(int x, int y);
     void drag(int x, int y);
     void release();
-    bool dragging() const { return held_ >= 0; }
+    bool dragging() const { return held_ >= 0 || moving_; }
+
+    // 마을 위치: 화면 폭에 대한 나무의 비율(0 왼쪽 ~ 1 오른쪽). 나무를 끌면 바뀐다.
+    double anchor() const { return anchor_; }
+    void setAnchor(double a);
 
 private:
     float rnd(float a, float b);
@@ -70,6 +74,7 @@ private:
     bool holiday() const { return clock_.month == 12; }
     bool night() const { return nightStep_ >= 2; }
     void relayout();
+    void place();
     void rebuildStatic();
     void drawGround();
     void drawBuilding(const Building& b);
@@ -89,5 +94,7 @@ private:
     int width_ = 960, cx_ = 480, level_ = 0, nightStep_ = 0, held_ = -1;
     double points_ = 0;
     float t_ = 0, shake_ = 0, giftIn_ = 90, giftX_ = 0, giftY_ = -1;
-    bool gift_ = false, dirty_ = true;
+    bool gift_ = false, dirty_ = true, moving_ = false;
+    double anchor_ = .5;
+    int extL_ = 30, extR_ = 30, grab_ = 0;  // 나무에서 마을 양 끝까지의 거리
 };

@@ -22,7 +22,7 @@ namespace {
 constexpr UINT WM_TRAY = WM_APP + 1, WM_UPDATE = WM_APP + 2;
 constexpr UINT_PTR T_FRAME = 1, T_MOUSE = 2, T_SAVE = 3, T_UPDATE = 4, T_CLEAN = 5;
 constexpr UINT UPDATE_PERIOD = 6 * 60 * 60 * 1000;
-enum Cmd : UINT { C_TOGGLE = 100, C_TOP, C_DESKTOP, C_AUTORUN, C_AUTOUPD, C_CHECK, C_MONITOR, C_QUIT, C_INFO, C_SCALE = 200 };
+enum Cmd : UINT { C_TOGGLE = 100, C_TOP, C_DESKTOP, C_AUTORUN, C_AUTOUPD, C_CHECK, C_MONITOR, C_QUIT, C_INFO, C_CENTER, C_SCALE = 200 };
 
 struct Settings {
     int scale = 0;            // 0 = DPI에 맞춰 자동
@@ -30,6 +30,7 @@ struct Settings {
     bool autoUpdate = true;
     int monitor = 0;
     double points = 0;
+    double anchor = .5;       // 마을 위치 (0 왼쪽 ~ 1 오른쪽)
 } cfg;
 
 HWND hwnd;
@@ -71,11 +72,13 @@ void load() {
     cfg.desktopOnly = rd("desktop_only", 0) != 0;
     cfg.autoUpdate = rd("auto_update", 1) != 0;
     cfg.monitor = std::max(0, int(rd("monitor", 0)));
+    cfg.anchor = rd("anchor", .5);
+    if (!(cfg.anchor >= 0 && cfg.anchor <= 1)) cfg.anchor = .5;
 }
 void save() {
     char buf[512];
-    int n = std::snprintf(buf, sizeof buf, "points=%.3f\nscale=%d\ndesktop_only=%d\nauto_update=%d\nmonitor=%d\n",
-                          scene->points(), cfg.scale, cfg.desktopOnly, cfg.autoUpdate, cfg.monitor);
+    int n = std::snprintf(buf, sizeof buf, "points=%.3f\nscale=%d\ndesktop_only=%d\nauto_update=%d\nmonitor=%d\nanchor=%.4f\n",
+                          scene->points(), cfg.scale, cfg.desktopOnly, cfg.autoUpdate, cfg.monitor, scene->anchor());
     std::wstring path = saveFile(), tmp = path + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return;
@@ -263,6 +266,7 @@ void menu() {
     AppendMenuW(sz, MF_STRING | (cfg.scale == 0 ? MF_CHECKED : 0), C_SCALE, L"자동");
     for (int i = 1; i <= 4; i++) AppendMenuW(sz, MF_STRING | (cfg.scale == i ? MF_CHECKED : 0), C_SCALE + i, (std::to_wstring(i) + L"배").c_str());
     AppendMenuW(m, MF_POPUP, UINT_PTR(sz), L"크기");
+    add(C_CENTER, L"마을을 가운데로");
     if (monitors().size() > 1) add(C_MONITOR, L"다음 모니터로 이동");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     add(C_AUTORUN, L"Windows 시작 시 실행", autorun());
@@ -319,6 +323,7 @@ void command(UINT id) {
         case C_AUTOUPD: cfg.autoUpdate = !cfg.autoUpdate; if (cfg.autoUpdate) startUpdate(false); break;
         case C_CHECK: startUpdate(true); return;
         case C_MONITOR: { int n = int(monitors().size()); cfg.monitor = n ? (cfg.monitor + 1) % n : 0; layout(); break; }
+        case C_CENTER: scene->setAnchor(.5); break;
         case C_QUIT: DestroyWindow(hwnd); return;
         default:
             if (id >= C_SCALE && id <= C_SCALE + 4) { cfg.scale = int(id - C_SCALE); layout(); }
@@ -346,7 +351,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         case WM_LBUTTONDOWN: scene->press(lx(), ly()); if (scene->dragging()) SetCapture(h); return 0;
         case WM_MOUSEMOVE: if (scene->dragging()) { scene->drag(lx(), ly()); present(); } return 0;
         case WM_LBUTTONUP: if (scene->dragging()) ReleaseCapture(); return 0;
-        case WM_CAPTURECHANGED: scene->release(); return 0;
+        case WM_CAPTURECHANGED: scene->release(); save(); return 0;
         case WM_RBUTTONUP: menu(); return 0;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
         case WM_SETCURSOR: SetCursor(LoadCursorW(nullptr, IDC_HAND)); return TRUE;
@@ -384,6 +389,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
     Scene sc(GetTickCount());
     scene = &sc;
     sc.setPoints(cfg.points);
+    sc.setAnchor(cfg.anchor);
     memDc = CreateCompatibleDC(nullptr);
 
     WNDCLASSEXW wc{};
