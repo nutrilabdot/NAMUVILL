@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.18)
 project(Namuville LANGUAGES CXX RC)
 
 set(APP_VERSION "0.1.0" CACHE STRING "x.y.z")
@@ -28,3 +28,8 @@ else()
   target_compile_options(Namuville PRIVATE -Wall -Wextra)
   target_link_options(Namuville PRIVATE -static -municode -s)
 endif()
+
+# exe 파일 정보에 넣을 버전. 리소스 컴파일러마다 따옴표 처리가 달라 파일로 만들어 넘긴다.
+string(REPLACE "." "," APP_VERSION_RC "${APP_VERSION}.0")
+file(CONFIGURE OUTPUT version_rc.h CONTENT "#define VER_NUM @APP_VERSION_RC@\n#define VER_STR \"@APP_VERSION@\"\n" @ONLY)
+target_include_directories(Namuville PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

@@ -1,2 +1,29 @@
+#include "version_rc.h"
+#pragma code_page(65001)
 1 ICON "app.ico"
 1 24 "app.manifest"
+
+// 탐색기와 작업 관리자에 보이는 이름. 버전은 CMake가 version_rc.h 로 만든다.
+1 VERSIONINFO
+FILEVERSION VER_NUM
+PRODUCTVERSION VER_NUM
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041204b0"
+    BEGIN
+      VALUE "FileDescription", "딴짓하우스"
+      VALUE "ProductName", "딴짓하우스 (Nine to Nap)"
+      VALUE "FileVersion", VER_STR
+      VALUE "ProductVersion", VER_STR
+      VALUE "InternalName", "Namuville"
+      VALUE "OriginalFilename", "Namuville.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0412, 0x04b0
+  END
+END
