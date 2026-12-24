@@ -1,4 +1,5 @@
 // Win32 셸: 작업표시줄 위 투명 창, 트레이 메뉴, 저장, 자동 업데이트 연결
+// STEAM_BUILD 에서는 Steam이 파일을 업데이트하므로 자체 업데이트 코드와 메뉴가 빠진다.
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -15,19 +16,25 @@
 #include <vector>
 
 #include "scene.hpp"
+#ifndef STEAM_BUILD
 #include "updater.hpp"
+#endif
 
 namespace {
 
-constexpr UINT WM_TRAY = WM_APP + 1, WM_UPDATE = WM_APP + 2;
-constexpr UINT_PTR T_FRAME = 1, T_MOUSE = 2, T_SAVE = 3, T_UPDATE = 4, T_CLEAN = 5;
+constexpr UINT WM_TRAY = WM_APP + 1;
+constexpr UINT_PTR T_FRAME = 1, T_MOUSE = 2, T_SAVE = 3;
+#ifndef STEAM_BUILD
+constexpr UINT WM_UPDATE = WM_APP + 2;
+constexpr UINT_PTR T_UPDATE = 4, T_CLEAN = 5;
 constexpr UINT UPDATE_PERIOD = 6 * 60 * 60 * 1000;
+#endif
 enum Cmd : UINT { C_TOGGLE = 100, C_TOP, C_DESKTOP, C_AUTORUN, C_AUTOUPD, C_CHECK, C_MONITOR, C_QUIT, C_INFO, C_SCALE = 200 };
 
 struct Settings {
     int scale = 0;            // 0 = DPI에 맞춰 자동
     bool desktopOnly = false; // true면 바탕화면이 보일 때만 표시
-    bool autoUpdate = true;
+    bool autoUpdate = true;   // Steam판도 저장 파일의 값은 유지한다
     int monitor = 0;
     double points = 0;
 } cfg;
@@ -41,8 +48,11 @@ HBITMAP dib;
 uint32_t* dibBits;
 int dibW, dibH, scalePx = 2;
 RECT place{};
-bool userHidden, shown, interactive, manualCheck, menuOpen;
+bool userHidden, shown, interactive, menuOpen;
+#ifndef STEAM_BUILD
+bool manualCheck;
 LONG updating;
+#endif
 ULONGLONG lastTick;
 UINT msgTaskbarCreated;
 
@@ -237,6 +247,7 @@ void trayAdd() {
     lstrcpynW(n.szTip, L"나무마을", 128);
     Shell_NotifyIconW(NIM_ADD, &n);
 }
+#ifndef STEAM_BUILD
 void balloon(const std::wstring& text) {
     auto n = trayData();
     n.uFlags = NIF_INFO;
@@ -245,6 +256,7 @@ void balloon(const std::wstring& text) {
     lstrcpynW(n.szInfo, text.c_str(), 256);
     Shell_NotifyIconW(NIM_MODIFY, &n);
 }
+#endif
 std::wstring wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }
 
 void menu() {
@@ -266,9 +278,11 @@ void menu() {
     if (monitors().size() > 1) add(C_MONITOR, L"다음 모니터로 이동");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     add(C_AUTORUN, L"Windows 시작 시 실행", autorun());
+#ifndef STEAM_BUILD
     bool off = !*UPDATE_BASE_URL;
     add(C_AUTOUPD, L"자동 업데이트", cfg.autoUpdate && !off, off);
     add(C_CHECK, off ? L"업데이트 주소가 없는 빌드" : L"지금 업데이트 확인", false, off || updating);
+#endif
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     add(C_INFO, L"버전 " + wide(APP_VERSION), false, true);
     add(C_QUIT, L"종료");
@@ -282,6 +296,7 @@ void menu() {
     if (id) PostMessageW(hwnd, WM_COMMAND, id, 0);
 }
 
+#ifndef STEAM_BUILD
 // ------------------------------------------------------------ 업데이트
 DWORD WINAPI updateThread(LPVOID) {
     auto* o = new updater::Outcome(updater::checkAndInstall());
@@ -309,6 +324,7 @@ void onUpdate(updater::Outcome* o) {
     delete o;
     updating = 0;
 }
+#endif
 
 void command(UINT id) {
     switch (id) {
@@ -316,8 +332,10 @@ void command(UINT id) {
         case C_TOP: cfg.desktopOnly = false; break;
         case C_DESKTOP: cfg.desktopOnly = true; break;
         case C_AUTORUN: setAutorun(!autorun()); break;
+#ifndef STEAM_BUILD
         case C_AUTOUPD: cfg.autoUpdate = !cfg.autoUpdate; if (cfg.autoUpdate) startUpdate(false); break;
         case C_CHECK: startUpdate(true); return;
+#endif
         case C_MONITOR: { int n = int(monitors().size()); cfg.monitor = n ? (cfg.monitor + 1) % n : 0; layout(); break; }
         case C_QUIT: DestroyWindow(hwnd); return;
         default:
@@ -340,8 +358,10 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 bool in = GetCursorPos(&p) && PtInRect(&place, p);
                 setInteractive(in && scene->hitTest((p.x - place.left) / scalePx, (p.y - place.top) / scalePx) != Hit::None);
             } else if (w == T_SAVE) { save(); layout(); }
+#ifndef STEAM_BUILD
             else if (w == T_UPDATE) { SetTimer(h, T_UPDATE, UPDATE_PERIOD, nullptr); if (cfg.autoUpdate) startUpdate(false); }
             else if (w == T_CLEAN) { KillTimer(h, T_CLEAN); updater::cleanupOld(); }
+#endif
             return 0;
         case WM_LBUTTONDOWN: scene->press(lx(), ly()); if (scene->dragging()) SetCapture(h); return 0;
         case WM_MOUSEMOVE: if (scene->dragging()) { scene->drag(lx(), ly()); present(); } return 0;
@@ -355,7 +375,9 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             else if (LOWORD(l) == WM_LBUTTONDBLCLK) command(C_TOGGLE);
             return 0;
         case WM_COMMAND: command(LOWORD(w)); return 0;
+#ifndef STEAM_BUILD
         case WM_UPDATE: onUpdate(reinterpret_cast<updater::Outcome*>(l)); return 0;
+#endif
         case WM_DISPLAYCHANGE: case WM_SETTINGCHANGE: case WM_DPICHANGED: layout(); return 0;
         case WM_ENDSESSION: if (w) save(); return 0;
         case WM_CLOSE: DestroyWindow(h); return 0;
@@ -372,12 +394,15 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 
 }  // namespace
 
-int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
+int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, [[maybe_unused]] PWSTR args, int) {
     inst = hi;
+    DWORD wait = 0;
+#ifndef STEAM_BUILD
     bool updated = args && wcsstr(args, L"--updated");
-    // 업데이트 직후에는 이전 프로세스가 끝날 때까지 기다렸다가 이어받는다.
+    if (updated) wait = 15000;  // 업데이트 직후에는 이전 프로세스가 끝날 때까지 기다렸다가 이어받는다.
+#endif
     HANDLE mtx = CreateMutexW(nullptr, FALSE, L"Local\\Namuville.SingleInstance");
-    DWORD got = WaitForSingleObject(mtx, updated ? 15000 : 0);
+    DWORD got = WaitForSingleObject(mtx, wait);
     if (got != WAIT_OBJECT_0 && got != WAIT_ABANDONED) return 0;
 
     load();
@@ -404,9 +429,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
     SetTimer(hwnd, T_FRAME, 100, nullptr);        // 10 fps
     SetTimer(hwnd, T_MOUSE, 30, nullptr);
     SetTimer(hwnd, T_SAVE, 30 * 1000, nullptr);
+#ifndef STEAM_BUILD
     SetTimer(hwnd, T_UPDATE, 5 * 1000, nullptr);  // 시작 5초 뒤, 이후 6시간마다
     SetTimer(hwnd, T_CLEAN, 10 * 1000, nullptr);
     if (updated) balloon(L"버전 " + wide(APP_VERSION) + L"(으)로 업데이트했습니다.");
+#endif
 
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }

@@ -3,6 +3,7 @@ project(Namuville LANGUAGES CXX RC)
 
 set(APP_VERSION "0.1.0" CACHE STRING "x.y.z")
 set(UPDATE_BASE_URL "" CACHE STRING "latest.txt 와 Namuville.exe 가 있는 https 주소")
+option(STEAM_BUILD "Steam 배포용: 자체 업데이트 코드와 메뉴를 뺀다" OFF)
 option(UPDATE_ALLOW_HTTP "로컬 테스트용 http 허용 (배포 금지)" OFF)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -11,14 +12,25 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_executable(Namuville WIN32 src/main.cpp src/scene.cpp src/updater.cpp res/app.rc)
+if(STEAM_BUILD AND UPDATE_BASE_URL)
+  message(FATAL_ERROR "STEAM_BUILD 에서는 UPDATE_BASE_URL 을 쓸 수 없습니다. 업데이트는 Steam이 합니다.")
+endif()
+
+add_executable(Namuville WIN32 src/main.cpp src/scene.cpp res/app.rc)
 target_compile_definitions(Namuville PRIVATE
   UNICODE _UNICODE NOMINMAX _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00
-  APP_VERSION="${APP_VERSION}" UPDATE_BASE_URL="${UPDATE_BASE_URL}")
-if(UPDATE_ALLOW_HTTP)
-  target_compile_definitions(Namuville PRIVATE UPDATE_ALLOW_HTTP)
+  APP_VERSION="${APP_VERSION}")
+target_link_libraries(Namuville PRIVATE shell32 gdi32 user32 advapi32)
+if(STEAM_BUILD)
+  target_compile_definitions(Namuville PRIVATE STEAM_BUILD)
+else()
+  target_sources(Namuville PRIVATE src/updater.cpp)
+  target_compile_definitions(Namuville PRIVATE UPDATE_BASE_URL="${UPDATE_BASE_URL}")
+  if(UPDATE_ALLOW_HTTP)
+    target_compile_definitions(Namuville PRIVATE UPDATE_ALLOW_HTTP)
+  endif()
+  target_link_libraries(Namuville PRIVATE winhttp bcrypt)
 endif()
-target_link_libraries(Namuville PRIVATE winhttp bcrypt shell32 gdi32 user32 advapi32)
 
 if(MSVC)
   set_property(TARGET Namuville PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
