@@ -6,6 +6,14 @@ $cmd = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpC
 if (-not $cmd) { $cmd = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
 if (-not (Test-Path $cmd)) { Write-Host '::warning::Defender 가 없어 검사하지 못했습니다.'; exit 0 }
 & $cmd -SignatureUpdate | Out-Host
+
+# 비교용: 지금 배포 중인 exe 도 검사해서 기록만 남긴다.
+$cur = Join-Path $env:RUNNER_TEMP 'current-release.exe'
+curl.exe -fsSL -o $cur "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/Namuville.exe"
+Write-Host '--- 현재 배포본 (참고)'
+if (Test-Path $cur) { & $cmd -Scan -ScanType 3 -File $cur -DisableRemediation | Out-Host }
+
+Write-Host '--- 이번 빌드'
 $out = & $cmd -Scan -ScanType 3 -File (Resolve-Path $Exe).Path -DisableRemediation | Out-String
 $code = $LASTEXITCODE
 Write-Host $out
