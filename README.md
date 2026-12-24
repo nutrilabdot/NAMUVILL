@@ -59,13 +59,18 @@ GitHub 2단계 인증을 켜고, 널리 배포할 때는 코드 서명을 추가
 
 ## 빌드
 
-Linux / WSL:
+배포용 exe는 GitHub Actions의 Windows에서 Visual Studio 2022(MSVC)로 빌드합니다. 같은 방법으로 직접 빌드하려면:
+
+    cmake -B build -A x64
+    cmake --build build --config Release
+
+Linux / WSL에서도 개발용으로 빌드할 수 있습니다:
 
     sudo apt install g++-mingw-w64-x86-64 cmake
     cmake -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake
     cmake --build build
 
-Visual Studio 2022용 설정도 CMake에 있지만 아직 확인하지 않았습니다: `cmake -B build -A x64`
+MinGW로 정적 링크한 0.2.0 exe는 일부 백신의 머신러닝 검사에 잘못 걸렸습니다. 그래서 배포에는 쓰지 않습니다.
 
 ## 고칠 곳
 

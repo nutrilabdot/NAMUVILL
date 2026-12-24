@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(Namuville LANGUAGES CXX RC)
 
-set(APP_VERSION "0.2.0" CACHE STRING "x.y.z")
+set(APP_VERSION "0.2.1" CACHE STRING "x.y.z")
 set(UPDATE_BASE_URL "" CACHE STRING "latest.txt 와 Namuville.exe 가 있는 https 주소")
 option(UPDATE_ALLOW_HTTP "로컬 테스트용 http 허용 (배포 금지)" OFF)
 
@@ -22,8 +22,8 @@ target_link_libraries(Namuville PRIVATE winhttp bcrypt shell32 gdi32 user32 adva
 
 if(MSVC)
   set_property(TARGET Namuville PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-  target_compile_options(Namuville PRIVATE /utf-8 /W3)
-  target_link_options(Namuville PRIVATE /MANIFEST:NO)
+  target_compile_options(Namuville PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8 /W3 /guard:cf>)
+  target_link_options(Namuville PRIVATE /MANIFEST:NO /guard:cf /CETCOMPAT /RELEASE)  # /RELEASE: exe 체크섬 기록
 else()
   target_compile_options(Namuville PRIVATE -Wall -Wextra)
   target_link_options(Namuville PRIVATE -static -municode -s)

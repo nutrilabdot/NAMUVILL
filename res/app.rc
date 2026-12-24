@@ -14,6 +14,9 @@ BEGIN
   BEGIN
     BLOCK "041204b0"
     BEGIN
+      VALUE "CompanyName", "nutrilabdot"
+      VALUE "LegalCopyright", "Copyright (C) 2026 nutrilabdot"
+      VALUE "Comments", "https://github.com/nutrilabdot/NAMUVILL"
       VALUE "FileDescription", "딴짓하우스"
       VALUE "ProductName", "딴짓하우스 (Nine to Nap)"
       VALUE "FileVersion", VER_STR
