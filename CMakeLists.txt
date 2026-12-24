@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.18)
 project(Namuville LANGUAGES CXX RC)
 
-set(APP_VERSION "0.1.0" CACHE STRING "x.y.z")
+set(APP_VERSION "0.2.0" CACHE STRING "x.y.z")
 set(UPDATE_BASE_URL "" CACHE STRING "latest.txt 와 Namuville.exe 가 있는 https 주소")
 option(UPDATE_ALLOW_HTTP "로컬 테스트용 http 허용 (배포 금지)" OFF)
 
