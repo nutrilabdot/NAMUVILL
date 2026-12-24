@@ -18,7 +18,7 @@ Stop-App
 Write-Host 'OK: 실행'
 
 # 2. 업데이트: 0.0.1 빌드가 현재 배포본으로 바뀌고 다시 시작해야 한다.
-$want = ((Invoke-WebRequest 'https://github.com/nutrilabdot/NAMUVILL/releases/latest/download/latest.txt').Content |
+$want = ((Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/latest.txt").Content |
     ForEach-Object { if ($_ -is [byte[]]) { [Text.Encoding]::UTF8.GetString($_) } else { $_ } }) -replace '(?s).*sha256=([0-9a-f]{64}).*', '$1'
 Copy-Item $OldExe $app -Force
 $p = Start-Process $app -PassThru
